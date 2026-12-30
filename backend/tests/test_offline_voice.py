@@ -1,5 +1,8 @@
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
@@ -108,6 +111,62 @@ class OpenWakeWordPredictionTests(unittest.TestCase):
         self.assertEqual(
             model.kwargs,
             {"patience": None, "threshold": {"alfred": 0.45}, "timing": False},
+        )
+
+
+class CommandTimeoutTests(unittest.TestCase):
+    def test_repeated_partial_does_not_extend_command_timeout(self) -> None:
+        session = OfflineVoiceSession.__new__(OfflineVoiceSession)
+        session._command_deadline = 20.0
+        session._recognizer = SimpleNamespace(
+            AcceptWaveform=lambda _audio: False,
+            PartialResult=lambda: '{"partial": "play radio"}',
+        )
+        session._last_cmd_partial = "play radio"
+        session.engine = SimpleNamespace(command_timeout_s=8.0)
+
+        with patch("offline_voice.time.monotonic", return_value=15.0):
+            events = session._decode_command(b"audio")
+
+        self.assertEqual(events, [])
+        self.assertEqual(session._command_deadline, 20.0)
+
+    def test_changed_partial_extends_command_timeout(self) -> None:
+        session = OfflineVoiceSession.__new__(OfflineVoiceSession)
+        session._command_deadline = 20.0
+        session._recognizer = SimpleNamespace(
+            AcceptWaveform=lambda _audio: False,
+            PartialResult=lambda: '{"partial": "play radio"}',
+        )
+        session._last_cmd_partial = "play"
+        session.engine = SimpleNamespace(command_timeout_s=8.0)
+
+        with patch("offline_voice.time.monotonic", return_value=15.0):
+            events = session._decode_command(b"audio")
+
+        self.assertEqual(events, [])
+        self.assertEqual(session._command_deadline, 23.0)
+
+    def test_logs_each_new_partial_word_once(self) -> None:
+        session = OfflineVoiceSession.__new__(OfflineVoiceSession)
+        session._command_deadline = 20.0
+        session._recognizer = SimpleNamespace(
+            AcceptWaveform=lambda _audio: False,
+            PartialResult=lambda: '{"partial": "play radio"}',
+        )
+        session._last_cmd_partial = ""
+        session.engine = SimpleNamespace(command_timeout_s=8.0)
+        output = StringIO()
+
+        with patch("offline_voice.time.monotonic", return_value=15.0):
+            with redirect_stdout(output):
+                session._decode_command(b"audio")
+                session._decode_command(b"audio")
+
+        lines = output.getvalue().splitlines()
+        self.assertEqual(
+            [line for line in lines if line.startswith("[CMD WORD]")],
+            ["[CMD WORD] play", "[CMD WORD] radio"],
         )
 
 

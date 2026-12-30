@@ -394,9 +394,23 @@ class OfflineVoiceSession:
             partial = json.loads(self._recognizer.PartialResult()).get("partial", "").strip()
             if partial:
                 if partial != self._last_cmd_partial:
+                    previous_words = self._last_cmd_partial.split()
+                    partial_words = partial.split()
+                    common_prefix_length = 0
+                    while (
+                        common_prefix_length < len(previous_words)
+                        and common_prefix_length < len(partial_words)
+                        and previous_words[common_prefix_length]
+                        == partial_words[common_prefix_length]
+                    ):
+                        common_prefix_length += 1
+
+                    for word in partial_words[common_prefix_length:]:
+                        print(f"[CMD WORD] {word}", flush=True)
+
                     self._last_cmd_partial = partial
+                    self._command_deadline = time.monotonic() + self.engine.command_timeout_s
                     print(f"[CMD PARTIAL] {partial}", flush=True)
-                self._command_deadline = time.monotonic() + self.engine.command_timeout_s
         except Exception:
             pass
 
