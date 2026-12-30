@@ -14,14 +14,15 @@ import numpy as np
 
 def _create_openwakeword_model(model_class: Any, model_path: str) -> tuple[Any, str]:
     parameters = inspect.signature(model_class).parameters
+    supports_extra_kwargs = any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters.values()
+    )
     if "wakeword_model_paths" in parameters:
         model_path_parameter = "wakeword_model_paths"
     elif "wakeword_models" in parameters:
         model_path_parameter = "wakeword_models"
-    elif any(
-        parameter.kind is inspect.Parameter.VAR_KEYWORD
-        for parameter in parameters.values()
-    ):
+    elif supports_extra_kwargs:
         model_path_parameter = "wakeword_model_paths"
     else:
         raise TypeError(
@@ -33,13 +34,29 @@ def _create_openwakeword_model(model_class: Any, model_path: str) -> tuple[Any, 
     if extension not in {".onnx", ".tflite"}:
         raise TypeError(f"Unsupported wake-word model format: {extension or 'unknown'}")
     framework = extension[1:]
-    model_kwargs = {model_path_parameter: [model_path]}
-    if "inference_framework" in parameters:
-        model_kwargs["inference_framework"] = framework
-    elif framework == "tflite":
+    if framework == "tflite" and "inference_framework" not in parameters:
         raise TypeError(
             "This openwakeword version does not support TFLite models; use an ONNX wake-word model"
         )
+
+    model_kwargs = {model_path_parameter: [model_path]}
+    if "inference_framework" in parameters or supports_extra_kwargs:
+        model_kwargs["inference_framework"] = framework
+        try:
+            return model_class(**model_kwargs), framework
+        except TypeError as exc:
+            if (
+                "inference_framework" not in parameters
+                and "unexpected keyword argument 'inference_framework'" in str(exc)
+            ):
+                if framework == "tflite":
+                    raise TypeError(
+                        "This openwakeword version does not support TFLite models; "
+                        "use an ONNX wake-word model"
+                    ) from exc
+                model_kwargs.pop("inference_framework")
+            else:
+                raise
 
     return model_class(**model_kwargs), framework
 
