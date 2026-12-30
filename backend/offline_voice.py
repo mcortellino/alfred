@@ -18,8 +18,16 @@ def _create_openwakeword_model(model_class: Any, model_path: str) -> tuple[Any, 
         model_path_parameter = "wakeword_model_paths"
     elif "wakeword_models" in parameters:
         model_path_parameter = "wakeword_models"
+    elif any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters.values()
+    ):
+        model_path_parameter = "wakeword_model_paths"
     else:
-        raise TypeError("Unsupported openwakeword Model API: no model-path parameter found")
+        raise TypeError(
+            "Unsupported openwakeword Model API: no model-path parameter or **kwargs "
+            f"found in signature {inspect.signature(model_class)}"
+        )
 
     extension = Path(model_path).suffix.lower()
     if extension not in {".onnx", ".tflite"}:
