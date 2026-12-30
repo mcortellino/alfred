@@ -319,7 +319,6 @@ class OfflineVoiceSession:
         scores = self.engine._oww_model.predict(
             data,
             threshold={self.engine.wakeword_name: self.engine.wakeword_threshold},
-            debounce_time=0.25,
         )
 
         if isinstance(scores, dict):

@@ -1,6 +1,9 @@
 import unittest
+from types import SimpleNamespace
 
-from offline_voice import _create_openwakeword_model
+import numpy as np
+
+from offline_voice import OfflineVoiceSession, _create_openwakeword_model
 
 
 class OpenWakeWordModelApiTests(unittest.TestCase):
@@ -72,6 +75,37 @@ class OpenWakeWordModelApiTests(unittest.TestCase):
 
         with self.assertRaisesRegex(TypeError, "does not support TFLite"):
             _create_openwakeword_model(CurrentModel, "wakewords/alfred.tflite")
+
+
+class OpenWakeWordPredictionTests(unittest.TestCase):
+    def test_wake_score_only_passes_supported_predict_arguments(self) -> None:
+        class Model:
+            def __init__(self) -> None:
+                self.kwargs = None
+
+            def predict(self, data, patience=None, threshold=None, timing=False):
+                self.kwargs = {
+                    "patience": patience,
+                    "threshold": threshold,
+                    "timing": timing,
+                }
+                return {"alfred": 0.8}
+
+        model = Model()
+        session = OfflineVoiceSession.__new__(OfflineVoiceSession)
+        session.engine = SimpleNamespace(
+            _oww_model=model,
+            wakeword_name="alfred",
+            wakeword_threshold=0.45,
+        )
+
+        score = session._wake_score(np.zeros(1280, dtype=np.int16))
+
+        self.assertEqual(score, 0.8)
+        self.assertEqual(
+            model.kwargs,
+            {"patience": None, "threshold": {"alfred": 0.45}, "timing": False},
+        )
 
 
 if __name__ == "__main__":
