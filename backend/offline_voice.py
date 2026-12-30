@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import json
 import os
 import time
@@ -9,6 +10,30 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+
+def _create_openwakeword_model(model_class: Any, model_path: str) -> tuple[Any, str]:
+    parameters = inspect.signature(model_class).parameters
+    if "wakeword_model_paths" in parameters:
+        model_path_parameter = "wakeword_model_paths"
+    elif "wakeword_models" in parameters:
+        model_path_parameter = "wakeword_models"
+    else:
+        raise TypeError("Unsupported openwakeword Model API: no model-path parameter found")
+
+    extension = Path(model_path).suffix.lower()
+    if extension not in {".onnx", ".tflite"}:
+        raise TypeError(f"Unsupported wake-word model format: {extension or 'unknown'}")
+    framework = extension[1:]
+    model_kwargs = {model_path_parameter: [model_path]}
+    if "inference_framework" in parameters:
+        model_kwargs["inference_framework"] = framework
+    elif framework == "tflite":
+        raise TypeError(
+            "This openwakeword version does not support TFLite models; use an ONNX wake-word model"
+        )
+
+    return model_class(**model_kwargs), framework
 
 
 class OfflineVoiceEngine:
@@ -72,30 +97,21 @@ class OfflineVoiceEngine:
                     if wake_model_path:
                         print(f"[VOICE INIT] fallback wake model found: {wake_model_path}", flush=True)
 
-                model_kwargs = {}
                 if wake_model_path:
                     if not Path(wake_model_path).exists():
                         self._oww_error = f"wake model file missing: {wake_model_path}"
-                    else:
-                        model_kwargs["wakeword_models"] = [wake_model_path]
                 else:
                     self._oww_error = "ALFRED_WAKE_MODEL environment variable is empty and no default wake model found"
 
-                # 2. Inizializza separando nettamente i kwargs dal framework di inferenza
                 if not getattr(self, "_oww_error", None):
-                    if wake_model_path.lower().endswith(".onnx"):
-                        print(f"Using ONNX wake word model: {wake_model_path}", flush=True)
-                        self._oww_model = OpenWakeWordModel(inference_framework="onnx", **model_kwargs)
-                        self._oww_framework = "onnx"
-                    else:
-                        try:
-                            print(f"Using TFLite wake word model: {wake_model_path}", flush=True)
-                            self._oww_model = OpenWakeWordModel(inference_framework="tflite", **model_kwargs)
-                            self._oww_framework = "tflite"
-                        except Exception as ex:
-                            print(f"TFLite failed ({ex}), trying ONNX fallback...", flush=True)
-                            self._oww_model = OpenWakeWordModel(inference_framework="onnx", **model_kwargs)
-                            self._oww_framework = "onnx"
+                    print(
+                        f"Using {Path(wake_model_path).suffix[1:].upper()} wake word model: "
+                        f"{wake_model_path}",
+                        flush=True,
+                    )
+                    self._oww_model, self._oww_framework = _create_openwakeword_model(
+                        OpenWakeWordModel, wake_model_path
+                    )
             except Exception as e:
                 self._oww_error = f"openwakeword model init failed: {e}"
                 print(self._oww_error, flush=True)
