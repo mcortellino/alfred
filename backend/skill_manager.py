@@ -6,6 +6,7 @@ from skills.tv_skill import TVSkill
 from skills.shopping_skill import ShoppingSkill
 from skills.timer_skill import TimerSkill
 from skills.youtube_skill import YouTubeSkill
+from skills.paint_skill import PaintSkill
 
 
 class SkillManager:
@@ -22,6 +23,7 @@ class SkillManager:
         self.register(TVSkill())
         self.register(ShoppingSkill())
         self.register(TimerSkill())
+        self.register(PaintSkill())
 
     def register(self, skill: BaseSkill):
         """Register a new skill at runtime."""

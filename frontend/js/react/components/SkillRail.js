@@ -40,6 +40,13 @@ export function SkillRail() {
         icon=${html `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="11" rx="3"/><path d="M10 8.5l5 3.5-5 3.5V8.5z"/></svg>`}
       />
       <${SkillButton}
+        id="btn-paint"
+        className="rail-btn"
+        title="Open paint board"
+        label="Paint"
+        icon=${html `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4 1.7 1.7 0 0 1 1.2-2.9H18a3 3 0 0 0 3-3c0-4.8-4-8.7-9-8.7Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10" cy="6.8" r="1"/><circle cx="14" cy="7" r="1"/></svg>`}
+      />
+      <${SkillButton}
         id="btn-tv"
         className="rail-btn"
         title="Show TV"

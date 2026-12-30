@@ -29,6 +29,10 @@ const alfred = {
     _activeStreamSkill: null,
     _youtubeSearchState: null,
     _calendarState: null,
+    _paintColor: "#ef476f",
+    _paintSize: 8,
+    _paintResizeObserver: null,
+    _paintResizeHandler: null,
     _mediaDucked: false,
     _duckedLevels: null,
     _duckLevel: 0.12,
@@ -440,8 +444,12 @@ const alfred = {
     // ── Button wiring ────────────────────────────────────────────────
     _wireButtons() {
         document.getElementById("btn-radio").addEventListener("click", () => this._restoreHomeSkillView("radio") || this._reopenActiveRadio() || this.processCommand("play radio"));
-        document.getElementById("btn-youtube").addEventListener("click", () => this.processCommand("search youtube"));
-        document.getElementById("btn-tv").addEventListener("click", () => this._restoreHomeSkillView("tv") || this._reopenActiveTv() || this.processCommand("show tv"));
+        document.getElementById("btn-youtube").addEventListener("click", () => {
+            this._showYouTubeSearchLoading();
+            this.processCommand("search youtube");
+        });
+        document.getElementById("btn-tv").addEventListener("click", () => this._restoreHomeSkillView("tv") || this._reopenActiveTv() || this._loadTvChannelList());
+        document.getElementById("btn-paint").addEventListener("click", () => this._openPaintBoard());
         document.getElementById("btn-shopping").addEventListener("click", () => this.processCommand("show shopping list"));
         document.getElementById("btn-calendar").addEventListener("click", () => this.processCommand("show calendar"));
         document.getElementById("btn-timer").addEventListener("click", () => this._restoreHomeSkillView("timer") || this._showTimerSetup());
@@ -575,6 +583,9 @@ const alfred = {
             case "youtube_search":
                 this._showYouTubeSearch(data);
                 break;
+            case "paint_open":
+                this._openPaintBoard();
+                break;
             case "shopping_list":
             case "shopping_updated":
                 this._showShopping(data);
@@ -656,6 +667,11 @@ const alfred = {
         this._setContent(this._renderYouTubeSearchPanel(this._youtubeSearchState), "content");
         this._wireYouTubeSearchPanel();
     },
+    _showYouTubeSearchLoading(query = "") {
+        this._youtubeSearchState = { query, results: [], loading: true };
+        this._setContent(this._renderYouTubeSearchPanel(this._youtubeSearchState), "content");
+        this._wireYouTubeSearchPanel();
+    },
     _getRecentYouTubeSearches() {
         try {
             const searches = JSON.parse(localStorage.getItem("alfred.youtube.recentSearches") || "[]");
@@ -695,8 +711,10 @@ const alfred = {
         </div>`
             : "";
         const results = Array.isArray(data?.results) ? data.results : [];
-        const rows = results.length
-            ? results.map(item => `
+        const rows = data?.loading
+            ? `<div class="youtube-search-loading" role="status" aria-live="polite"><div class="media-loader-spinner" aria-hidden="true"></div><span>${it ? "Ricerca in corso..." : "Searching..."}</span></div>`
+            : results.length
+                ? results.map(item => `
       <button class="station-card channel-card channel-row youtube-search-item"
         data-video-id="${this._esc(item.id)}"
         data-video-name="${this._esc(item.name)}"
@@ -709,17 +727,17 @@ const alfred = {
           </div>
         </div>
       </button>`).join("")
-            : `<p class="empty-msg">${it ? "Nessun risultato trovato." : "No results found."}</p>`;
+                : `<p class="empty-msg">${it ? "Nessun risultato trovato." : "No results found."}</p>`;
         return `
-      <div class="station-picker media-list-picker youtube-search-panel${compact ? " youtube-search-panel-compact" : ""}">
+      <div class="station-picker media-list-picker youtube-search-panel${compact ? " youtube-search-panel-compact" : ""}${recentSearches.length ? " youtube-has-history" : ""}">
         <div class="panel-title">${title}</div>
         <div class="search-bar">
           <input id="youtube-search-input" class="search-input" type="search" placeholder="${placeholder}" value="${this._esc(query)}" autocomplete="off" />
           <button class="panel-btn panel-btn-icon youtube-search-submit" id="youtube-search-btn" type="button" aria-label="${searchLabel}" title="${searchLabel}">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"></circle><path d="m15.5 15.5 4.2 4.2"></path></svg>
           </button>
-          ${recentSearchList}
         </div>
+        ${recentSearchList}
         <div class="channel-list-vertical">${rows}</div>
       </div>`;
     },
@@ -773,6 +791,7 @@ const alfred = {
         if (!query)
             return;
         this._rememberYouTubeSearch(query);
+        this._showYouTubeSearchLoading(query);
         this.processCommand(`search ${query} on youtube`);
     },
     _formatVideoDuration(seconds) {
@@ -1118,6 +1137,15 @@ const alfred = {
         this._showMediaLoader(mediaType, label || "");
         this.processCommand(command);
     },
+    _loadTvChannelList() {
+        const loadingText = this._isItalian() ? "Carico i canali..." : "Loading channels...";
+        this._setContent(`
+      <div class="media-loader-panel" aria-live="polite">
+        <div class="media-loader-spinner" aria-hidden="true"></div>
+        <div class="media-loader-title">${loadingText}</div>
+      </div>`);
+        this.processCommand("show tv");
+    },
     _showMediaLoader(mediaType, label) {
         const safeLabel = this._esc(label || "");
         const loadingText = mediaType === "tv"
@@ -1129,6 +1157,165 @@ const alfred = {
         <div class="media-loader-title">${loadingText}</div>
         <div class="media-loader-subtitle">${safeLabel}</div>
       </div>`);
+    },
+    _openPaintBoard() {
+        const it = this._isItalian();
+        const colors = [
+            { value: "#ef476f", name: it ? "Rosso fragola" : "Strawberry red" },
+            { value: "#ff8c42", name: it ? "Arancione" : "Orange" },
+            { value: "#ffd166", name: it ? "Giallo sole" : "Sunshine yellow" },
+            { value: "#65c98d", name: it ? "Verde prato" : "Meadow green" },
+            { value: "#20b8a6", name: it ? "Turchese" : "Teal" },
+            { value: "#4d96ff", name: it ? "Blu cielo" : "Sky blue" },
+            { value: "#8067d8", name: it ? "Viola" : "Violet" },
+            { value: "#e85dba", name: it ? "Rosa" : "Pink" },
+            { value: "#8d5a3b", name: it ? "Marrone" : "Brown" },
+            { value: "#263547", name: it ? "Grafite" : "Graphite" },
+        ];
+        const sizes = [4, 10, 20, 34];
+        const title = it ? "La mia lavagna" : "My drawing board";
+        const colorsLabel = it ? "Colori" : "Colors";
+        const sizeLabel = it ? "Pennello" : "Brush";
+        const clearLabel = it ? "Svuota lavagna" : "Clear board";
+        const canvasLabel = it ? "Area per disegnare" : "Drawing area";
+        const colorButtons = colors.map(color => `
+      <button class="paint-color-button${this._paintColor === color.value ? " is-selected" : ""}" type="button"
+        data-paint-color="${color.value}" aria-label="${color.name}" title="${color.name}"
+        aria-pressed="${this._paintColor === color.value}" style="--paint-swatch: ${color.value}">
+        <span aria-hidden="true"></span>
+      </button>`).join("");
+        const sizeButtons = sizes.map(size => `
+      <button class="paint-size-button${this._paintSize === size ? " is-selected" : ""}" type="button"
+        data-paint-size="${size}" aria-label="${sizeLabel} ${size}" title="${sizeLabel} ${size}"
+        aria-pressed="${this._paintSize === size}">
+        <span aria-hidden="true" style="width: ${size}px; height: ${size}px"></span>
+      </button>`).join("");
+        this._setContent(`
+      <section class="paint-board" aria-label="${title}">
+        <header class="paint-board-header">
+          <div class="paint-heading">
+            <span class="paint-eyebrow">${it ? "SPAZIO CREATIVO" : "CREATIVE CORNER"}</span>
+            <h2>${title}</h2>
+          </div>
+          <button class="paint-clear-button" id="paint-clear" type="button" title="${clearLabel}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5"/></svg>
+            <span>${clearLabel}</span>
+          </button>
+        </header>
+        <div class="paint-toolbar">
+          <div class="paint-control-group" role="group" aria-label="${colorsLabel}">
+            <span class="paint-control-label">${colorsLabel}</span>
+            <div class="paint-palette">${colorButtons}</div>
+          </div>
+          <div class="paint-control-group paint-size-group" role="group" aria-label="${sizeLabel}">
+            <span class="paint-control-label">${sizeLabel}</span>
+            <div class="paint-sizes">${sizeButtons}</div>
+          </div>
+        </div>
+        <div class="paint-canvas-frame">
+          <canvas id="paint-canvas" aria-label="${canvasLabel}" tabindex="0"></canvas>
+        </div>
+      </section>`, "paint");
+        this._wirePaintBoard();
+    },
+    _wirePaintBoard() {
+        const board = document.querySelector(".paint-board");
+        const canvas = document.getElementById("paint-canvas");
+        const clearButton = document.getElementById("paint-clear");
+        const context = canvas?.getContext("2d");
+        if (!board || !canvas || !context)
+            return;
+        board.querySelectorAll(".paint-color-button").forEach(button => {
+            button.addEventListener("click", () => {
+                this._paintColor = button.dataset.paintColor;
+                board.querySelectorAll(".paint-color-button").forEach(option => {
+                    const selected = option === button;
+                    option.classList.toggle("is-selected", selected);
+                    option.setAttribute("aria-pressed", String(selected));
+                });
+            });
+        });
+        board.querySelectorAll(".paint-size-button").forEach(button => {
+            button.addEventListener("click", () => {
+                this._paintSize = Number(button.dataset.paintSize) || 8;
+                board.querySelectorAll(".paint-size-button").forEach(option => {
+                    const selected = option === button;
+                    option.classList.toggle("is-selected", selected);
+                    option.setAttribute("aria-pressed", String(selected));
+                });
+            });
+        });
+        let pixelRatio = 1;
+        const resizeCanvas = () => {
+            const bounds = canvas.getBoundingClientRect();
+            if (!bounds.width || !bounds.height)
+                return;
+            let previousImage = null;
+            if (canvas.dataset.ready === "true") {
+                previousImage = document.createElement("canvas");
+                previousImage.width = canvas.width;
+                previousImage.height = canvas.height;
+                previousImage.getContext("2d")?.drawImage(canvas, 0, 0);
+            }
+            pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(bounds.width * pixelRatio);
+            canvas.height = Math.round(bounds.height * pixelRatio);
+            context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+            if (previousImage) {
+                context.drawImage(previousImage, 0, 0, previousImage.width, previousImage.height, 0, 0, bounds.width, bounds.height);
+            }
+            canvas.dataset.ready = "true";
+        };
+        resizeCanvas();
+        if (this._paintResizeObserver)
+            this._paintResizeObserver.disconnect();
+        if (this._paintResizeHandler)
+            window.removeEventListener("resize", this._paintResizeHandler);
+        if (typeof ResizeObserver !== "undefined") {
+            this._paintResizeObserver = new ResizeObserver(resizeCanvas);
+            this._paintResizeObserver.observe(canvas);
+        }
+        else {
+            this._paintResizeHandler = resizeCanvas;
+            window.addEventListener("resize", this._paintResizeHandler);
+        }
+        let drawing = false;
+        const getPoint = event => {
+            const bounds = canvas.getBoundingClientRect();
+            return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+        };
+        canvas.addEventListener("pointerdown", event => {
+            event.preventDefault();
+            canvas.setPointerCapture(event.pointerId);
+            drawing = true;
+            const point = getPoint(event);
+            context.beginPath();
+            context.arc(point.x, point.y, this._paintSize / 2, 0, Math.PI * 2);
+            context.fillStyle = this._paintColor;
+            context.fill();
+            context.beginPath();
+            context.moveTo(point.x, point.y);
+        });
+        canvas.addEventListener("pointermove", event => {
+            if (!drawing)
+                return;
+            event.preventDefault();
+            const point = getPoint(event);
+            context.lineTo(point.x, point.y);
+            context.strokeStyle = this._paintColor;
+            context.lineWidth = this._paintSize;
+            context.lineCap = "round";
+            context.lineJoin = "round";
+            context.stroke();
+            context.beginPath();
+            context.moveTo(point.x, point.y);
+        });
+        const stopDrawing = () => { drawing = false; };
+        canvas.addEventListener("pointerup", stopDrawing);
+        canvas.addEventListener("pointercancel", stopDrawing);
+        clearButton?.addEventListener("click", () => {
+            context.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+        });
     },
     // ── Shopping ─────────────────────────────────────────────────────
     _showShopping(items) {

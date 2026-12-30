@@ -1130,6 +1130,12 @@ body.halloween-theme .halloween-decorations {
   align-content: start;
   margin-bottom: 12px;
 }
+.youtube-search-panel {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.youtube-search-panel.youtube-has-history {
+  grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 2fr);
+}
 .youtube-search-panel .search-input {
   width: 100%;
   min-height: 44px;
@@ -1145,10 +1151,10 @@ body.halloween-theme .halloween-decorations {
   border-color: rgba(173, 216, 230, 0.7);
 }
 .youtube-search-panel .youtube-recent-searches {
-  grid-column: 1 / -1;
   width: 100%;
   min-height: 0;
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 5px;
 }
 .youtube-recent-search-title {
@@ -1158,10 +1164,17 @@ body.halloween-theme .halloween-decorations {
 .youtube-recent-search-list {
   display: grid;
   gap: 4px;
-  max-height: 104px;
   min-height: 0;
   overflow-y: auto;
   padding-right: 3px;
+}
+.youtube-search-loading {
+  min-height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: var(--text-dim);
 }
 .youtube-search-panel .panel-btn-icon {
   min-width: 46px;
@@ -1846,12 +1859,176 @@ body.halloween-theme .halloween-decorations {
   font-size: 0.92rem;
 }
 
+.paint-board {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  min-height: 480px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+}
+.paint-board-header,
+.paint-heading {
+  display: flex;
+  align-items: center;
+}
+.paint-board-header {
+  justify-content: space-between;
+  gap: 12px;
+}
+.paint-heading {
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.paint-eyebrow,
+.paint-control-label {
+  color: #a4b7c8;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+.paint-heading h2 {
+  margin: 0;
+  color: #f3f5e8;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.paint-clear-button {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 139, 120, 0.38);
+  border-radius: 12px;
+  background: rgba(255, 139, 120, 0.12);
+  color: #ffd1c6;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.paint-clear-button:hover,
+.paint-clear-button:focus-visible {
+  border-color: #ff9a82;
+  background: rgba(255, 139, 120, 0.2);
+  outline: none;
+}
+.paint-clear-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.paint-toolbar {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(189, 221, 214, 0.2);
+  border-radius: 14px;
+  background: linear-gradient(110deg, rgba(28, 55, 59, 0.92), rgba(38, 48, 65, 0.92));
+}
+.paint-control-group {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.paint-palette,
+.paint-sizes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.paint-color-button,
+.paint-size-button {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.paint-color-button:hover,
+.paint-size-button:hover {
+  background: rgba(240, 248, 255, 0.1);
+}
+.paint-color-button.is-selected,
+.paint-size-button.is-selected {
+  border-color: #f3f5e8;
+  background: rgba(240, 248, 255, 0.12);
+}
+.paint-color-button:focus-visible,
+.paint-size-button:focus-visible {
+  outline: 2px solid #ffd166;
+  outline-offset: 2px;
+}
+.paint-color-button span {
+  width: 33px;
+  height: 33px;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  background: var(--paint-swatch);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+}
+.paint-size-button span {
+  max-width: 34px;
+  max-height: 34px;
+  border-radius: 50%;
+  background: #f3f5e8;
+}
+.paint-canvas-frame {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 7px;
+  border: 2px solid rgba(228, 242, 222, 0.8);
+  border-radius: 18px;
+  background: #fffef7;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(43, 61, 58, 0.08);
+}
+#paint-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  background-color: #fffef7;
+  background-image: radial-gradient(rgba(67, 94, 84, 0.13) 0.8px, transparent 0.8px);
+  background-size: 22px 22px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+#paint-canvas:focus-visible {
+  outline: 3px solid #4d96ff;
+  outline-offset: -3px;
+}
+
 @keyframes media-spin {
   to { transform: rotate(360deg); }
 }
 
 @media (max-width: 1024px) {
   body { overflow: auto; }
+  #main-canvas[data-view="paint"] { min-height: 680px; }
   #app {
     height: auto;
     min-height: 100%;
@@ -1877,3 +2054,28 @@ body.halloween-theme .halloween-decorations {
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-thumb { background: rgba(123, 155, 193, 0.34); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: rgba(10, 16, 27, 0.7); }
+
+@media (max-width: 700px) {
+  .paint-board {
+    min-height: 560px;
+    padding: 10px;
+  }
+  .paint-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    padding: 8px;
+  }
+  .paint-control-group {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .paint-palette {
+    gap: 2px;
+  }
+  .paint-color-button,
+  .paint-size-button {
+    width: 44px;
+    height: 44px;
+  }
+}
