@@ -228,6 +228,7 @@ class OfflineVoiceSession:
         self._wake_buffer = np.zeros(0, dtype=np.int16)
         self._listening_for_command = False
         self._command_deadline = 0.0
+        self._last_wake_score_log = 0.0
 
         self._KaldiRecognizer = KaldiRecognizer
         self._recognizer = self._new_recognizer()
@@ -315,29 +316,45 @@ class OfflineVoiceSession:
         return None
 
     def _wake_score(self, frame: np.ndarray) -> float:
-        data = frame.astype(np.float32) / 32768.0
         scores = self.engine._oww_model.predict(
-            data,
+            frame,
             threshold={self.engine.wakeword_name: self.engine.wakeword_threshold},
         )
 
         if isinstance(scores, dict):
-            labels = list(scores.keys())
             if self.engine.wakeword_name in scores:
-                value = float(scores[self.engine.wakeword_name])
-               
-                return value
-            if scores:
-                value = float(max(scores.values()))
-               
-                return value
-            return 0.0
+                score = float(scores[self.engine.wakeword_name])
+            else:
+                score = float(max(scores.values())) if scores else 0.0
+
+            now = time.monotonic()
+            if now - getattr(self, "_last_wake_score_log", 0.0) >= 2.0:
+                top_label, top_score = max(
+                    scores.items(),
+                    key=lambda item: float(item[1]),
+                    default=("", 0.0),
+                )
+                print(
+                    f"[WAKE SCORE] target={self.engine.wakeword_name} score={score:.3f} "
+                    f"top={top_label}:{float(top_score):.3f} "
+                    f"peak={int(np.max(np.abs(frame.astype(np.int32)))) if frame.size else 0}",
+                    flush=True,
+                )
+                self._last_wake_score_log = now
+            return score
 
         try:
-            value = float(scores)
-            if value > 0.0:
-                print(f"[WAKE SCORE] model returned float score={value:.3f}", flush=True)
-            return value
+            score = float(scores)
+            now = time.monotonic()
+            if now - getattr(self, "_last_wake_score_log", 0.0) >= 2.0:
+                peak = int(np.max(np.abs(frame.astype(np.int32)))) if frame.size else 0
+                print(
+                    f"[WAKE SCORE] target={self.engine.wakeword_name} score={score:.3f} "
+                    f"peak={peak}",
+                    flush=True,
+                )
+                self._last_wake_score_log = now
+            return score
         except Exception as exc:
             print(f"[WAKE SCORE] failed to parse score: {exc}", flush=True)
             return 0.0

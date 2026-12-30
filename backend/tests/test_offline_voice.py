@@ -84,6 +84,7 @@ class OpenWakeWordPredictionTests(unittest.TestCase):
                 self.kwargs = None
 
             def predict(self, data, patience=None, threshold=None, timing=False):
+                self.data = data
                 self.kwargs = {
                     "patience": patience,
                     "threshold": threshold,
@@ -102,6 +103,8 @@ class OpenWakeWordPredictionTests(unittest.TestCase):
         score = session._wake_score(np.zeros(1280, dtype=np.int16))
 
         self.assertEqual(score, 0.8)
+        self.assertEqual(model.data.dtype, np.int16)
+        np.testing.assert_array_equal(model.data, np.zeros(1280, dtype=np.int16))
         self.assertEqual(
             model.kwargs,
             {"patience": None, "threshold": {"alfred": 0.45}, "timing": False},
