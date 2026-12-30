@@ -29,7 +29,7 @@ WORKDIR /app/backend
 # Runtime defaults for Linux/container deployment.
 ENV ALFRED_WAKEWORD_NAME=alfred \
     ALFRED_WAKE_MODEL=/app/backend/models/wakewords/alfred.onnx \
-    ALFRED_VOSK_MODEL=/app/backend/models/vosk-model-it-0.22 \
+    ALFRED_VOSK_MODEL=/app/backend/models/vosk-model-small-it-0.22 \
     ALFRED_TTS_MODELS_DIR=/app/backend/models/tts/kokoro \
     ALFRED_TTS_AUTO_DOWNLOAD=1 \
     ALFRED_TV_EPG_URLS=https://epgshare01.online/epgshare01/epg_ripper_IT1.xml.gz \

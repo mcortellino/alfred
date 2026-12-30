@@ -39,7 +39,7 @@ if exist "%WAKE_ONNX%" (
     echo           - %WAKE_TFLITE%
 )
 
-set "ALFRED_VOSK_MODEL=%CD%\models\vosk-model-small-it-0.22"
+set "ALFRED_VOSK_MODEL=%CD%\models\vosk-model-it-0.22"
 if not exist "%ALFRED_VOSK_MODEL%" (
     set "ALFRED_VOSK_MODEL="
     for /d %%D in ("%CD%\models\vosk-model*") do (
@@ -53,7 +53,7 @@ if "%ALFRED_VOSK_MODEL%"=="" (
     echo  WARNING: Vosk model not found under %CD%\models\
     echo           Offline wake-word/STT is disabled and browser fallback will be used.
     echo           Install a Vosk model folder, for example:
-    echo           %CD%\models\vosk-model-small-it-0.22
+    echo           %CD%\models\vosk-model-it-0.22
     echo           or set ALFRED_VOSK_MODEL to your model path.
 ) else (
     echo  Offline voice configuration:
