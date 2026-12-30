@@ -9,6 +9,32 @@ from pathlib import Path
 from typing import Any
 
 
+class DisabledTTSEngine:
+    """TTS implementation that keeps speech output disabled without loading a model."""
+
+    enabled = False
+    reason = "tts disabled by ALFRED_TTS_DISABLED"
+
+    def status(self) -> dict[str, Any]:
+        return {
+            "enabled": self.enabled,
+            "reason": self.reason,
+            "engine": "disabled",
+            "voice_preference": "auto",
+            "voice_id_override": "",
+            "selected_voice": None,
+        }
+
+    def list_voices(self) -> list[dict[str, Any]]:
+        return []
+
+    def configure(self, voice_preference: str | None = None, voice_id: str | None = None):
+        raise RuntimeError(self.reason)
+
+    def synthesize(self, text: str, lang: str = "en") -> bytes:
+        raise RuntimeError(self.reason)
+
+
 class LocalTTSEngine:
     """Local/offline TTS wrapper based on open-source Kokoro ONNX voices."""
 
@@ -384,6 +410,9 @@ class PiperTTSEngine:
 
 
 def create_tts_engine() -> Any:
+    if os.getenv("ALFRED_TTS_DISABLED", "").strip().lower() in ("1", "true", "yes", "on"):
+        return DisabledTTSEngine()
+
     engine_name = os.getenv("ALFRED_TTS_ENGINE", "kokoro").strip().lower()
     if engine_name in ("pipertts", "piper"):
         return PiperTTSEngine()

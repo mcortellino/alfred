@@ -48,6 +48,7 @@ Edit `docker-compose.yml` and adjust:
 - `ALFRED_WAKE_MODEL`
 - `ALFRED_VOSK_MODEL`
 - `ALFRED_TTS_ENGINE` (kokoro or pipertts)
+- `ALFRED_TTS_DISABLED` (set to `1` to disable TTS without disabling speech recognition)
 - `ALFRED_TTS_MODEL` (for `pipertts`, e.g. `xlow`)
 - `ALFRED_TTS_SAMPLE_RATE` (audio sample rate for pipertts output, default `24000`)
 - `ALFRED_TTS_MODELS_DIR`
